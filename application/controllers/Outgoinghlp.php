@@ -28,6 +28,20 @@ class Outgoinghlp extends CI_Controller
 		$this->ref = $this->M_warehouse_ref;
 	}
 
+	/**
+	 * Ambil 1 baris dengan cache per request. Dipakai di dalam loop supaya
+	 * nilai yang sama (pesawat, agent, kasir, dst.) tidak di-query berulang.
+	 */
+	private $row_cache = [];
+	private function cached_row($conn, $table, $col, $val, $select = '*')
+	{
+		$key = $conn . '|' . $table . '|' . $col . '|' . $select . '|' . (string) $val;
+		if (!array_key_exists($key, $this->row_cache)) {
+			$this->row_cache[$key] = $this->$conn->select($select, FALSE)->where($col, $val)->get($table)->row();
+		}
+		return $this->row_cache[$key];
+	}
+
 	/** Gabungan getCoaByCode() untuk daftar kode di all_setting (dipisah koma) */
 	private function coa_by_setting($kunci, $default = '')
 	{
@@ -2150,7 +2164,7 @@ class Outgoinghlp extends CI_Controller
 				}
 			}
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";
@@ -2296,7 +2310,7 @@ class Outgoinghlp extends CI_Controller
 
 		$cek_smu = $this->cb->where([
 			'smu'          => $this->input->post('smu'),
-		])->get('out_list')->num_rows();
+		])->count_all_results('out_list');
 
 		if ($cek_smu > 0) {
 			$this->session->set_flashdata('message_error', 'SMU sudah ada di database.');
@@ -2838,28 +2852,28 @@ class Outgoinghlp extends CI_Controller
 			// No BTB
 			$no_btb = '';
 			if (!empty($r['btb_uid'])) {
-				$btb = $this->cb->select('no')->where('uid', $r['btb_uid'])->get('out_list_btb')->row();
+				$btb = $this->cached_row('cb', 'out_list_btb', 'uid', $r['btb_uid'], 'no');
 				$no_btb = $btb ? $this->ref->prefix() . '-' . $btb->no : '';
 			}
 
 			// Nama agent
 			$nama_agent = '';
 			if (!empty($r['agent_uid'])) {
-				$agent = $this->cb->select('nama')->where('uid', $r['agent_uid'])->get('out_agent')->row();
+				$agent = $this->cached_row('cb', 'out_agent', 'uid', $r['agent_uid'], 'nama');
 				$nama_agent = $agent->nama ?? '';
 			}
 
 			// User acceptance 1
 			$user1 = '';
 			if (!empty($r['user_in'])) {
-				$u1 = $this->db->select('nama')->where('nip', $r['user_in'])->get('users')->row();
+				$u1 = $this->cached_row('db', 'users', 'nip', $r['user_in'], 'nama');
 				$user1 = $u1->nama ?? '';
 			}
 
 			// User acceptance 2
 			$user2 = '';
 			if (!empty($r['user_gdg_via_ra'])) {
-				$u2 = $this->db->select('nama')->where('nip', $r['user_gdg_via_ra'])->get('users')->row();
+				$u2 = $this->cached_row('db', 'users', 'nip', $r['user_gdg_via_ra'], 'nama');
 				$user2 = $u2->nama ?? '';
 			}
 
@@ -3016,7 +3030,7 @@ class Outgoinghlp extends CI_Controller
 			$print = "<a target='_blank' class='btn btn-sm btn-primary' href='" . base_url() . "outgoinghlp/print_btb_thermal/{$r->uid}'>
         <i class='fa fa-print'></i> BTB</a>";
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";
@@ -3531,7 +3545,7 @@ class Outgoinghlp extends CI_Controller
 					$deposit = $this->cb->where('billing_uid', $r->uid)->where('asal_table', 'out_billing')->get('all_topup')->row();
 					$agent_deposit_uid = $deposit->agent_uid ?? null;
 				}
-				$agent_deposit = $agent_deposit_uid ? $this->cb->where('uid', $agent_deposit_uid)->get('all_agent_deposit')->row() : null;
+				$agent_deposit = $agent_deposit_uid ? $this->cached_row('cb', 'all_agent_deposit', 'uid', $agent_deposit_uid) : null;
 				$metode .= ", Agent : " . ($agent_deposit ? $agent_deposit->nama : '-');
 			} else if ($r->bank_tujuan) {
 				$metode .= ", Bank : " . $r->bank_tujuan;
@@ -3612,7 +3626,7 @@ class Outgoinghlp extends CI_Controller
         <i class='fa fa-print'></i> Invoice</a>";
 			}
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";
@@ -3815,9 +3829,17 @@ class Outgoinghlp extends CI_Controller
 		$uid_smu = $this->input->post('uid_smu');
 		$bil_uid = $this->input->post('bil_uid');
 
+		// SMU tidak boleh dibatalkan dari invoice yang sudah dicetak / dibayar
+		// (tombol di view sudah disembunyikan; ini pengaman di sisi server)
+		$bill = $this->cb->select('pay_status, jurnal_status')->where('uid', $bil_uid)->get('out_billing')->row();
+		if ($bill && ($bill->pay_status == '1' || $bill->jurnal_status == '1')) {
+			echo json_encode(['status' => 'error', 'message' => 'Invoice sudah dicetak/dibayar, SMU tidak bisa dibatalkan.']);
+			return;
+		}
+
 		$this->cb->where('uid', $uid_smu)->update('out_list', [
 			'out_p'    => '0',
-			'bill_uid' => '',
+			'bill_uid' => NULL, // NULL, bukan '' (kolom bertipe INT)
 			'out_date' => '',
 			'user_out' => '',
 		]);
@@ -4175,7 +4197,7 @@ class Outgoinghlp extends CI_Controller
 
 		if ($new_status == '4') {
 			$keterangan = "PEMBAYARAN INVOICE " . $no_invoice;
-			$cek_jurnal1 = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal1 = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 			$msg_tambahan = '';
 
 			if ($cek_jurnal1 > 0) {
@@ -4190,7 +4212,7 @@ class Outgoinghlp extends CI_Controller
 			}
 
 			$keterangan = "PENDAPATAN YANG AKAN DI TERIMA. WAREHOUSE OUTGOING NO INVOICE :" . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 
 			if ($cek_jurnal > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
@@ -4210,7 +4232,7 @@ class Outgoinghlp extends CI_Controller
 
 		if ($new_status == '5') {
 			$keterangan = "PEMBAYARAN INVOICE " . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 
 			$msg_tambahan = '';
 			if ($cek_jurnal > 0) {
@@ -4694,11 +4716,11 @@ class Outgoinghlp extends CI_Controller
 			$jaster = $total_jaster > 0 ? 'JASTER' : 'Non JASTER';
 
 			// Nama agent
-			$agent = $this->cb->select('nama')->where('uid', $uid_agent)->get('out_agent')->row();
+			$agent = $this->cached_row('cb', 'out_agent', 'uid', $uid_agent, 'nama');
 			$nama_agent = $agent->nama ?? '';
 
 			// Nama pengirim
-			$pengirim_row = $this->cb->select('nama')->where('uid', $uid_pengirim)->get('out_pengirim')->row();
+			$pengirim_row = $this->cached_row('cb', 'out_pengirim', 'uid', $uid_pengirim, 'nama');
 			$nama_pengirim = $r['nama'] ?? '';
 			if (!$nama_pengirim) {
 				$nama_pengirim = $pengirim_row->nama ?? '';
@@ -4707,7 +4729,7 @@ class Outgoinghlp extends CI_Controller
 
 
 			// Kasir
-			$kasir_row = $this->db->select('nama')->where('nip', $user_kasir)->get('users')->row();
+			$kasir_row = $this->cached_row('db', 'users', 'nip', $user_kasir, 'nama');
 			$user_name = $kasir_row->nama ?? '';
 
 			// Format tanggal
@@ -4877,7 +4899,7 @@ class Outgoinghlp extends CI_Controller
         <i class='fa fa-print'></i> Invoice</a>";
 			}
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";
@@ -5062,9 +5084,17 @@ class Outgoinghlp extends CI_Controller
 		$uid_smu = $this->input->post('uid_smu');
 		$bil_uid = $this->input->post('bil_uid');
 
+		// SMU tidak boleh dibatalkan dari invoice yang sudah dicetak / dibayar
+		// (tombol di view sudah disembunyikan; ini pengaman di sisi server)
+		$bill = $this->cb->select('pay_status, jurnal_status')->where('uid', $bil_uid)->get('out_billing_inv_khusus')->row();
+		if ($bill && ($bill->pay_status == '1' || $bill->jurnal_status == '1')) {
+			echo json_encode(['status' => 'error', 'message' => 'Invoice sudah dicetak/dibayar, SMU tidak bisa dibatalkan.']);
+			return;
+		}
+
 		$this->cb->where('uid', $uid_smu)->update('out_list', [
 			'out_p'    => '0',
-			'bill_khusus_uid' => '',
+			'bill_khusus_uid' => NULL, // NULL, bukan '' (kolom bertipe INT)
 			'out_date' => '',
 			'user_out' => '',
 		]);
@@ -5416,7 +5446,7 @@ class Outgoinghlp extends CI_Controller
 
 		if ($new_status == '4') {
 			$keterangan = "PEMBAYARAN INVOICE KHUSUS " . $no_invoice;
-			$cek_jurnal1 = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal1 = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 			$msg_tambahan = '';
 			if ($cek_jurnal1 > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
@@ -5430,7 +5460,7 @@ class Outgoinghlp extends CI_Controller
 			}
 
 			$keterangan = "PENDAPATAN YANG AKAN DI TERIMA. WAREHOUSE OUTGOING KHUSUS NO INVOICE :" . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 
 			if ($cek_jurnal > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
@@ -5450,7 +5480,7 @@ class Outgoinghlp extends CI_Controller
 
 		if ($new_status == '5') {
 			$keterangan = "PEMBAYARAN INVOICE KHUSUS " . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 			$msg_tambahan = '';
 			if ($cek_jurnal > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
@@ -5881,15 +5911,15 @@ class Outgoinghlp extends CI_Controller
 			$jaster = $r['jaster'] > 0 ? 'JASTER' : 'Non JASTER';
 
 			// Nama agent
-			$agent = $this->cb->select('nama')->where('uid', $uid_agent)->get('out_agent')->row();
+			$agent = $this->cached_row('cb', 'out_agent', 'uid', $uid_agent, 'nama');
 			$nama_agent = $agent->nama ?? '';
 
 			// Nama pengirim
-			$pengirim_row = $this->cb->select('nama')->where('uid', $uid_pengirim)->get('out_pengirim')->row();
+			$pengirim_row = $this->cached_row('cb', 'out_pengirim', 'uid', $uid_pengirim, 'nama');
 			$nama_pengirim = $pengirim_row->nama ?? $nama;
 
 			// Kasir
-			$kasir_row = $this->db->select('nama')->where('nip', $user_kasir)->get('users')->row();
+			$kasir_row = $this->cached_row('db', 'users', 'nip', $user_kasir, 'nama');
 			$user_name = $kasir_row->nama ?? '';
 
 			// Format tanggal
@@ -6067,7 +6097,7 @@ class Outgoinghlp extends CI_Controller
 				$no_invoice = '';
 			} else {
 				$display_kode = '<span class="text-danger"><i class="fa fa-arrow-circle-down"></i> Penggunaan Saldo</span>';
-				$invoice_detail = $this->cb->where('uid', $r->billing_uid)->get('out_billing')->row();
+				$invoice_detail = $this->cached_row('cb', 'out_billing', 'uid', $r->billing_uid);
 				$no_invoice = $invoice_detail->no_invoice;
 			}
 
@@ -6321,7 +6351,7 @@ class Outgoinghlp extends CI_Controller
 			}
 
 			// Nama kasir
-			$kasir = $this->db->select('nama')->where('nip', $billing->user_kasir)->get('users')->row();
+			$kasir = $this->cached_row('db', 'users', 'nip', $billing->user_kasir, 'nama');
 			$kasir_name = $kasir->nama ?? '';
 
 			// Jaster & nama agent dari out_list
@@ -8092,7 +8122,7 @@ class Outgoinghlp extends CI_Controller
 				$aksi = "<button type='button' class='btn btn-sm btn-primary btn-update' data-uid='{$r->uid}' data-status='Sudah Manifest' ><i class='fa fa-send'></i> Update Status Manifest</button>";
 			}
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";
@@ -8333,7 +8363,7 @@ class Outgoinghlp extends CI_Controller
 				$jaster = "<span class='btn btn-sm' style='color:#d9534f; border:1px solid #d9534f; background:transparent;'>No Jaster</span> ";
 			}
 
-			$pesawat = $this->cb->where('nama', $r->pesawat)->get('out_pesawat')->row();
+			$pesawat = $this->cached_row('cb', 'out_pesawat', 'nama', $r->pesawat);
 			$warna = $pesawat->warna ?? Null;
 			if ($warna) {
 				$SMU = "<span class='btn btn-sm' style='color:#fff; border:1px solid #fff; background-color:#$warna;'>$r->smu</span> ";

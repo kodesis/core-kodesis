@@ -27,6 +27,20 @@ class Incominghlp extends CI_Controller
 		$this->ref = $this->M_warehouse_ref;
 	}
 
+	/**
+	 * Ambil 1 baris dengan cache per request. Dipakai di dalam loop supaya
+	 * nilai yang sama (pesawat, agent, kasir, dst.) tidak di-query berulang.
+	 */
+	private $row_cache = [];
+	private function cached_row($conn, $table, $col, $val, $select = '*')
+	{
+		$key = $conn . '|' . $table . '|' . $col . '|' . $select . '|' . (string) $val;
+		if (!array_key_exists($key, $this->row_cache)) {
+			$this->row_cache[$key] = $this->$conn->select($select, FALSE)->where($col, $val)->get($table)->row();
+		}
+		return $this->row_cache[$key];
+	}
+
 	/** Gabungan getCoaByCode() untuk daftar kode di all_setting (dipisah koma) */
 	private function coa_by_setting($kunci, $default = '')
 	{
@@ -771,7 +785,7 @@ class Incominghlp extends CI_Controller
 			// User input SMU
 			$user_name = '';
 			if (!empty($r['user_in'])) {
-				$u = $this->db->select('nama')->where('nip', $r['user_in'])->get('users')->row();
+				$u = $this->cached_row('db', 'users', 'nip', $r['user_in'], 'nama');
 				$user_name = $u->nama ?? '';
 			}
 
@@ -1007,7 +1021,7 @@ class Incominghlp extends CI_Controller
 					$deposit = $this->cb->where('billing_uid', $r->uid)->where('asal_table', 'in_billing')->get('all_topup')->row();
 					$agent_deposit_uid = $deposit->agent_uid ?? null;
 				}
-				$agent_deposit = $agent_deposit_uid ? $this->cb->where('uid', $agent_deposit_uid)->get('all_agent_deposit')->row() : null;
+				$agent_deposit = $agent_deposit_uid ? $this->cached_row('cb', 'all_agent_deposit', 'uid', $agent_deposit_uid) : null;
 				$metode .= ", Agent : " . ($agent_deposit ? $agent_deposit->nama : '-');
 			} else if ($r->bank_tujuan) {
 				$metode .= ", Bank : " . $r->bank_tujuan;
@@ -1171,7 +1185,7 @@ class Incominghlp extends CI_Controller
 
 		$this->cb->where('uid', $uid_smu)->update('in_list', [
 			'out_p'    => '0',
-			'bill_uid' => '',
+			'bill_uid' => NULL, // NULL, bukan '' (kolom bertipe INT)
 			'out_date' => '',
 			'user_out' => '',
 			'sewa_gudang' => 0,
@@ -1532,14 +1546,14 @@ class Incominghlp extends CI_Controller
 
 		if ($new_status == '4') {
 			$keterangan = "PEMBAYARAN INVOICE " . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 			$msg_tambahan = '';
 			if ($cek_jurnal > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
 				$msg_tambahan = 'Jurnal Bayar Berhasil dihapus. Dan';
 			}
 			$keterangan = "PENDAPATAN YANG AKAN DI TERIMA. WAREHOUSE INCOMING NO INVOICE :" . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 
 			if ($cek_jurnal > 0) {
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
@@ -1559,7 +1573,7 @@ class Incominghlp extends CI_Controller
 
 		if ($new_status == '5') {
 			$keterangan = "PEMBAYARAN INVOICE " . $no_invoice;
-			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
+			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->count_all_results('jurnal_neraca');
 			$msg_tambahan = '';
 
 			if ($cek_jurnal > 0) {
@@ -1970,7 +1984,7 @@ class Incominghlp extends CI_Controller
 				$status_txt = '-';
 			}
 
-			$kasir_row = $this->db->select('nama')->where('nip', $r['user_kasir'])->get('users')->row();
+			$kasir_row = $this->cached_row('db', 'users', 'nip', $r['user_kasir'], 'nama');
 			$user_name = $kasir_row->nama ?? '';
 
 			$tgl_txt = $r['tanggal_invoice'] ? date('j F Y', strtotime($r['tanggal_invoice'])) : '';
@@ -2149,7 +2163,7 @@ class Incominghlp extends CI_Controller
 				$no_invoice = '';
 			} else {
 				$display_kode = '<span class="text-danger"><i class="fa fa-arrow-circle-down"></i> Penggunaan Saldo</span>';
-				$invoice_detail = $this->cb->where('uid', $r->billing_uid)->get('in_billing')->row();
+				$invoice_detail = $this->cached_row('cb', 'in_billing', 'uid', $r->billing_uid);
 				$no_invoice = $invoice_detail->no_invoice;
 			}
 
@@ -2420,7 +2434,7 @@ class Incominghlp extends CI_Controller
 			$pay = $this->ref->pay_label($billing->pay_methode, '');
 
 			// Kasir
-			$kasir = $this->db->select('nama')->where('nip', $billing->user_kasir)->get('users')->row();
+			$kasir = $this->cached_row('db', 'users', 'nip', $billing->user_kasir, 'nama');
 			$kasir_name = $kasir->nama ?? '';
 
 			// Format tanggal
@@ -2466,7 +2480,7 @@ class Incominghlp extends CI_Controller
 			$sheet->getStyle('C' . $startRow)->getAlignment()->setHorizontal($left);
 			$sheet->setCellValue('C' . $startRow, $tgl_txt);
 
-			$ag = $this->cb->select('nama')->where('uid', $agent_uid)->get('all_agent_deposit')->row();
+			$ag = $this->cached_row('cb', 'all_agent_deposit', 'uid', $agent_uid, 'nama');
 			$nama_agent = $ag->nama ?? '';
 			$sheet->getStyle('D' . $startRow)->getAlignment()->setHorizontal($left);
 			$sheet->setCellValue('D' . $startRow, $nama_agent);

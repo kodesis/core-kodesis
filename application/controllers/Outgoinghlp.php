@@ -5423,6 +5423,11 @@ class Outgoinghlp extends CI_Controller
 				$msg_tambahan = 'Jurnal Bayar Berhasil dihapus. Dan';
 			}
 
+			$cek_topup = $this->cb->where(['billing_uid' => $bil_uid, 'asal_table' => 'out_billing_inv_khusus'])->count_all_results('all_topup');
+
+			if ($cek_topup > 0) {
+				$this->cb->where(['billing_uid' => $bil_uid, 'asal_table' => 'out_billing_inv_khusus'])->delete('all_topup');
+			}
 
 			$keterangan = "PENDAPATAN YANG AKAN DI TERIMA. WAREHOUSE OUTGOING KHUSUS NO INVOICE :" . $no_invoice;
 			$cek_jurnal = $this->cb->like('keterangan', $keterangan)->get('jurnal_neraca')->num_rows();
@@ -5451,6 +5456,13 @@ class Outgoinghlp extends CI_Controller
 				$this->cb->like('keterangan', $keterangan)->delete('jurnal_neraca');
 				$msg_tambahan =  $msg_tambahan . ' Jurnal Invoice Berhasil dihapus.';
 			}
+
+			$cek_topup = $this->cb->where(['billing_uid' => $bil_uid, 'asal_table' => 'out_billing_inv_khusus'])->count_all_results('all_topup');
+
+			if ($cek_topup > 0) {
+				$this->cb->where(['billing_uid' => $bil_uid, 'asal_table' => 'out_billing_inv_khusus'])->delete('all_topup');
+			}
+
 			$update_data = [
 				'jurnal_status'           => '0',
 			];

@@ -131,54 +131,158 @@ class M_outgoing extends CI_Model
 	];
 
 	// =========================================================================
-	// BASE QUERY BUILDER (Menggabungkan ra_csd dan out_list)
+	// CSD ACTUAL (versi TANPA JOIN out_list <-> ra_csd)
+	//
+	// Dulu: out_list LEFT JOIN ra_csd ON c.smu_uid = o.uid + ORDER BY CASE ...
+	// -> MySQL menggabungkan & mengurutkan SEMUA baris tiap request, dan bila
+	// tipe smu_uid beda dengan out_list.uid join-nya tidak bisa pakai index.
+	// Sekarang: ambil kolom kecil dari tiap tabel (1x per request), filter &
+	// urutkan di PHP, lalu ambil data lengkap hanya untuk baris di halaman ini.
+	// Hasil (isi, urutan, jumlah) sama dengan query lama.
 	// =========================================================================
-	private function _base_query_csd_actual()
+
+	private $csd_actual_cache = null;
+
+	/** Samakan uid "12" / 12 / "012" seperti perbandingan angka di MySQL */
+	private function _uid_key($v)
 	{
-		$this->cb->select("
-		c.uid as csd_uid,
-            c.*, 
-			o.uid as smu_uid_val,
-            o.smu, 
-            o.komoditi,
-            o.jaster,
-			a.nama as nama_avsec
-        ", FALSE)
-			->from('out_list o')
-			->join('ra_csd c', 'c.smu_uid = o.uid', 'left')
-			->join('out_avsec a', 'a.uid = c.avsec_uid', 'left')
-			// ->join($this->db->database . '.users u',      'u.nip = c.user',    'left')
-			->where('o.btb_p', '1');
-
-		// Logic Filter Pencarian Dinamis lintas kedua tabel
-		if (!empty($_POST['search']['value'])) {
-			$search = $_POST['search']['value'];
-			$this->cb->group_start()
-				->like('c.csd_num', $search)
-				->or_like('c.no_csd', $search)
-				->or_like('o.smu', $search)
-				->or_like('o.no_pesawat', $search)
-				->or_like('o.tanggal_terbang', $search)
-				->or_like('o.komoditi', $search)
-				->or_like('c.tgl_csd', $search)
-				->group_end();
+		if ($v === null || $v === '') {
+			return null;
 		}
+		$v = trim((string) $v);
+		return is_numeric($v) ? (string) (0 + $v) : $v;
+	}
 
-		// Logic Sorting Kolom Datatable
+	/** Perbandingan nilai untuk sorting (mirip ORDER BY MySQL, NULL paling kecil) */
+	private function _csd_cmp($a, $b)
+	{
+		if ($a === $b) {
+			return 0;
+		}
+		if ($a === null || $a === '') {
+			return ($b === null || $b === '') ? 0 : -1;
+		}
+		if ($b === null || $b === '') {
+			return 1;
+		}
+		if (is_numeric($a) && is_numeric($b)) {
+			return (0 + $a) <=> (0 + $b);
+		}
+		return strcasecmp((string) $a, (string) $b);
+	}
+
+	/**
+	 * Daftar pasangan [o_uid, c_uid] yang sudah difilter & diurutkan,
+	 * dihitung sekali per request (dipakai get_datatables + 2 fungsi count).
+	 */
+	private function _csd_actual_pairs()
+	{
+		$search   = trim((string) ($_POST['search']['value'] ?? ''));
 		$orderCol = $_POST['order'][0]['column'] ?? null;
-		if ($orderCol !== null && !empty($this->orderable_csd_actual[$orderCol])) {
-			$col = $this->orderable_csd_actual[$orderCol];
-			$dir = ($_POST['order'][0]['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
-			$this->cb->order_by($col, $dir);
-		} else {
-			// Urutan default sesuai request:
-			// 1. Yang belum punya CSD (c.uid IS NULL) diletakkan paling atas
-			$this->cb->order_by("CASE WHEN c.uid IS NULL THEN 0 ELSE 1 END", "ASC", FALSE);
-			// 2. Yang belum ada CSD disortir berdasarkan ID out_list terbaru (o.uid DESC)
-			$this->cb->order_by("CASE WHEN c.uid IS NULL THEN o.uid ELSE 0 END", "DESC", FALSE);
-			// 3. Yang sudah ada CSD disortir berdasarkan nomor CSD (c.no_csd DESC)
-			$this->cb->order_by("c.no_csd", "DESC");
+		$orderDir = ($_POST['order'][0]['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
+		$sig      = md5(json_encode([$search, $orderCol, $orderDir]));
+
+		if ($this->csd_actual_cache !== null && $this->csd_actual_cache['sig'] === $sig) {
+			return $this->csd_actual_cache;
 		}
+
+		// 1) SMU yang sudah BTB (kolom kecil saja)
+		$olist = $this->cb->select('uid, smu, komoditi, jaster, no_pesawat, tanggal_terbang')
+			->where('btb_p', '1')
+			->get('out_list')->result();
+
+		// 2) Semua CSD (kolom kecil saja), dikelompokkan per SMU
+		$csd_rows = $this->cb->select('uid, smu_uid, csd_num, no_csd, tgl_csd, status_keamanan, methode_pemeriksaan, status, avsec_uid')
+			->order_by('uid', 'ASC')
+			->get('ra_csd')->result();
+		$csd_by_smu = [];
+		foreach ($csd_rows as $c) {
+			$k = $this->_uid_key($c->smu_uid);
+			if ($k !== null) {
+				$csd_by_smu[$k][] = $c;
+			}
+		}
+
+		// 3) Nama avsec (tabel master kecil)
+		$avsec = [];
+		foreach ($this->cb->select('uid, nama')->get('out_avsec')->result() as $a) {
+			$avsec[$this->_uid_key($a->uid)] = $a->nama;
+		}
+
+		// 4) Bentuk pasangan seperti LEFT JOIN
+		$pairs = [];
+		foreach ($olist as $o) {
+			$list = $csd_by_smu[$this->_uid_key($o->uid)] ?? [null];
+			foreach ($list as $c) {
+				$pairs[] = [
+					'o' => $o,
+					'c' => $c,
+					'nama_avsec' => ($c && $c->avsec_uid !== null) ? ($avsec[$this->_uid_key($c->avsec_uid)] ?? null) : null,
+				];
+			}
+		}
+
+		// 5) Pencarian (LIKE '%...%', tidak case-sensitive)
+		if ($search !== '') {
+			$has = function ($v) use ($search) {
+				return $v !== null && $v !== '' && mb_stripos((string) $v, $search) !== false;
+			};
+			$pairs = array_values(array_filter($pairs, function ($p) use ($has) {
+				$o = $p['o'];
+				$c = $p['c'];
+				return ($c && ($has($c->csd_num) || $has($c->no_csd) || $has($c->tgl_csd)))
+					|| $has($o->smu) || $has($o->no_pesawat) || $has($o->tanggal_terbang) || $has($o->komoditi);
+			}));
+		}
+
+		// 6) Urutan
+		$field = ($orderCol !== null && !empty($this->orderable_csd_actual[$orderCol]))
+			? $this->orderable_csd_actual[$orderCol] : null;
+
+		if ($field !== null) {
+			$get = function ($p) use ($field) {
+				if ($field === 'nama_avsec') {
+					return $p['nama_avsec'];
+				}
+				[$t, $col] = explode('.', $field, 2);
+				$row = ($t === 'c') ? $p['c'] : $p['o'];
+				return $row ? ($row->$col ?? null) : null;
+			};
+			$sign = $orderDir === 'ASC' ? 1 : -1;
+			usort($pairs, function ($a, $b) use ($get, $sign) {
+				$r = $this->_csd_cmp($get($a), $get($b)) * $sign;
+				return $r !== 0 ? $r : ((int) $b['o']->uid <=> (int) $a['o']->uid);
+			});
+		} else {
+			// Default: belum ada CSD di atas (SMU terbaru dulu), lalu yang sudah ada CSD (no_csd DESC)
+			usort($pairs, function ($a, $b) {
+				$ha = $a['c'] ? 1 : 0;
+				$hb = $b['c'] ? 1 : 0;
+				if ($ha !== $hb) {
+					return $ha <=> $hb;
+				}
+				if (!$ha) {
+					return (int) $b['o']->uid <=> (int) $a['o']->uid;
+				}
+				$r = $this->_csd_cmp($b['c']->no_csd, $a['c']->no_csd);
+				return $r !== 0 ? $r : ((int) $b['c']->uid <=> (int) $a['c']->uid);
+			});
+		}
+
+		// 7) recordsTotal = jumlah CSD yang SMU-nya ada di out_list (sama seperti query lama)
+		$all_o = [];
+		foreach ($this->cb->select('uid')->get('out_list')->result() as $r) {
+			$all_o[$this->_uid_key($r->uid)] = true;
+		}
+		$total = 0;
+		foreach ($csd_by_smu as $k => $list) {
+			if (isset($all_o[$k])) {
+				$total += count($list);
+			}
+		}
+
+		$this->csd_actual_cache = ['sig' => $sig, 'pairs' => $pairs, 'total' => $total];
+		return $this->csd_actual_cache;
 	}
 
 	// =========================================================================
@@ -186,13 +290,52 @@ class M_outgoing extends CI_Model
 	// =========================================================================
 	public function get_datatables_csd_actual()
 	{
-		$this->_base_query_csd_actual();
+		$pairs = $this->_csd_actual_pairs()['pairs'];
 
 		if (isset($_POST['length']) && $_POST['length'] != -1) {
-			$this->cb->limit(intval($_POST['length']), intval($_POST['start']));
+			$pairs = array_slice($pairs, max(0, intval($_POST['start'] ?? 0)), max(0, intval($_POST['length'])));
+		}
+		if (empty($pairs)) {
+			return [];
 		}
 
-		return $this->cb->get()->result();
+		// Data lengkap hanya untuk baris di halaman ini
+		$c_uids = [];
+		$o_uids = [];
+		foreach ($pairs as $p) {
+			$o_uids[] = $p['o']->uid;
+			if ($p['c']) {
+				$c_uids[] = $p['c']->uid;
+			}
+		}
+		$c_full = [];
+		if ($c_uids) {
+			foreach ($this->cb->where_in('uid', array_values(array_unique($c_uids)))->get('ra_csd')->result_array() as $c) {
+				$c_full[$c['uid']] = $c;
+			}
+		}
+		$o_full = [];
+		foreach ($this->cb->select('uid, smu, komoditi, jaster')->where_in('uid', array_values(array_unique($o_uids)))->get('out_list')->result() as $o) {
+			$o_full[$o->uid] = $o;
+		}
+		$c_null = array_fill_keys($this->cb->list_fields('ra_csd'), null);
+
+		// Susunan kolom meniru SELECT lama:
+		// c.uid as csd_uid, c.*, o.uid as smu_uid_val, o.smu, o.komoditi, o.jaster, a.nama as nama_avsec
+		$rows = [];
+		foreach ($pairs as $p) {
+			$c   = $p['c'] ? ($c_full[$p['c']->uid] ?? $c_null) : $c_null;
+			$o   = $o_full[$p['o']->uid] ?? $p['o'];
+			$row = ['csd_uid' => $p['c'] ? $p['c']->uid : null] + $c;
+			$row['smu_uid_val'] = $o->uid;
+			$row['smu']         = $o->smu;
+			$row['komoditi']    = $o->komoditi;
+			$row['jaster']      = $o->jaster;
+			$row['nama_avsec']  = $p['nama_avsec'];
+			$rows[] = (object) $row;
+		}
+
+		return $rows;
 	}
 
 	// =========================================================================
@@ -200,15 +343,12 @@ class M_outgoing extends CI_Model
 	// =========================================================================
 	public function count_filtered_csd_actual()
 	{
-		$this->_base_query_csd_actual();
-		return (int) $this->cb->count_all_results(); // COUNT(*) di MySQL, bukan tarik semua baris ke PHP
+		return count($this->_csd_actual_pairs()['pairs']);
 	}
 
 	public function count_all_csd_actual()
 	{
-		$this->cb->from('ra_csd c')
-			->join('out_list o', 'c.smu_uid = o.uid', 'inner');
-		return $this->cb->count_all_results();
+		return $this->_csd_actual_pairs()['total'];
 	}
 
 	// ===============================

@@ -888,7 +888,7 @@
                                 html += '<td class="text-center">' + s.jumlah + '</td>';
                                 html += '<td class="text-right">' + s.chargeable + '</td>';
                                 html += '<td class="text-right">' + Number(s.sewa_gudang).toLocaleString('en-US') + '</td>';
-                                if (r.jurnal_status != '1') {
+                                if (r.pay_status != '1' && r.jurnal_status != '1') {
                                     html += '<td><button type="button" class="btn btn-xs btn-danger btn-batal-smu" data-uid="' + s.uid + '" data-bil="' + r.uid + '">Batal</button></td>';
                                 } else {
                                     html += '<td></td>';

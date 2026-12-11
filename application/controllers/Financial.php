@@ -1433,8 +1433,14 @@ class Financial extends CI_Controller
 		$this->cb->from('jurnal_neraca');
 		$this->cb->where('id', $id);
 		$get_coa = $this->cb->get()->row();
+		if ($get_coa->id_invoice and $get_coa->id_invoice > 0) {
+			$dataInvoice = $this->cb->get_where('invoice', ['Id' => $get_coa->id_invoice])->row();
+		} else {
+			$dataInvoice = null;
+		}
 		$response = [
 			'data' => $get_coa, // This will contain the COA object/array
+			'invoice' => $dataInvoice
 		];
 		echo json_encode($response);
 	}

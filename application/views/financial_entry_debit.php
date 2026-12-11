@@ -18,9 +18,7 @@
 
 
     <link rel="icon" href="<?= $this->session->userdata('icon') ?>" type="image/ico" />
-    <title><?= $this->session->userdata('nama_singkat') ?> | Bussines Development</title>
-
-    <title>Kodesis | Business Development</title>
+    <title><?= $this->session->userdata('nama_singkat') ?> | Business Development</title>
 
     <!-- Bootstrap -->
 
@@ -88,117 +86,134 @@
         .btn_footer_panel .tag_ {
             padding-top: 37px;
         }
+
+        #journal-table .col-aksi {
+            width: 60px;
+            text-align: center;
+        }
+
+        #journal-table tfoot .total-row th {
+            font-size: 15px;
+            border-top: 2px solid #73879C;
+        }
+
+        #total-nominal {
+            text-align: right;
+            font-weight: bold;
+            background-color: #f5f7fa;
+        }
     </style>
 
 </head>
 
 
 
-<header class="header_area sticky-header">
-
-    <?php
-
-    if ($this->session->flashdata('message_name')) {
-
-    ?>
-
-        <div class="flash-data" data-flashdata="<?= $this->session->flashdata('message_name') ?>"></div>
-
-    <?php
-
-    } ?>
-
-    <div class="flash-data-error" data-flashdata="<?= $this->session->flashdata('message_error') ?>"></div>
-
-    <!-- footer menu -->
-
-    <div class="footer_panel">
-
-        <div class="container-fluid text-center">
-
-            <div class="row">
 
 
 
-                <div class="col-xs-3 btn_footer_panel">
+<body class="nav-md">
 
-                    <a href="<?= base_url(); ?>app/create_memo">
+    <header class="header_area sticky-header">
 
-                        <i class="la-i la-i-m la-i-home"></i>
+        <?php
 
-                        <div class="tag_">
+        if ($this->session->flashdata('message_name')) {
 
-                            <font color="white">Create</font>
+        ?>
 
-                        </div>
+            <div class="flash-data" data-flashdata="<?= $this->session->flashdata('message_name') ?>"></div>
 
-                    </a>
+        <?php
+
+        } ?>
+
+        <div class="flash-data-error" data-flashdata="<?= $this->session->flashdata('message_error') ?>"></div>
+
+        <!-- footer menu -->
+
+        <div class="footer_panel">
+
+            <div class="container-fluid text-center">
+
+                <div class="row">
+
+
+
+                    <div class="col-xs-3 btn_footer_panel">
+
+                        <a href="<?= base_url(); ?>app/create_memo">
+
+                            <i class="la-i la-i-m la-i-home"></i>
+
+                            <div class="tag_">
+
+                                <font color="white">Create</font>
+
+                            </div>
+
+                        </a>
+
+                    </div>
+
+                    <div class="col-xs-3 btn_footer_panel">
+
+                        <a href="<?= base_url(); ?>app/inbox">
+
+                            <i class="la-i la-i-m la-i-order"></i>
+
+                            <div class="tag_">
+
+                                <font color="white">Inbox</font>
+
+                            </div>
+
+                        </a>
+
+                    </div>
+
+                    <div class="col-xs-3 btn_footer_panel">
+
+                        <a href="<?= base_url(); ?>app/send_memo">
+
+                            <i class="la-i la-i-m la-i-notif"></i>
+
+                            <div class="tag_">
+
+                                <font color="white">Outbox</font>
+
+                            </div>
+
+                        </a>
+
+                    </div>
+
+                    <div class="col-xs-3 btn_footer_panel">
+
+                        <a href="<?= base_url(); ?>login/logout">
+
+                            <i class="la-i la-i-m la-i-akun"></i>
+
+                            <div class="tag_">
+
+                                <font color="white">Logout</font>
+
+                            </div>
+
+                        </a>
+
+                    </div>
+
+
 
                 </div>
-
-                <div class="col-xs-3 btn_footer_panel">
-
-                    <a href="<?= base_url(); ?>app/inbox">
-
-                        <i class="la-i la-i-m la-i-order"></i>
-
-                        <div class="tag_">
-
-                            <font color="white">Inbox</font>
-
-                        </div>
-
-                    </a>
-
-                </div>
-
-                <div class="col-xs-3 btn_footer_panel">
-
-                    <a href="<?= base_url(); ?>app/send_memo">
-
-                        <i class="la-i la-i-m la-i-notif"></i>
-
-                        <div class="tag_">
-
-                            <font color="white">Outbox</font>
-
-                        </div>
-
-                    </a>
-
-                </div>
-
-                <div class="col-xs-3 btn_footer_panel">
-
-                    <a href="<?= base_url(); ?>login/logout">
-
-                        <i class="la-i la-i-m la-i-akun"></i>
-
-                        <div class="tag_">
-
-                            <font color="white">Logout</font>
-
-                        </div>
-
-                    </a>
-
-                </div>
-
-
 
             </div>
 
         </div>
 
-    </div>
+        <!-- footer menu -->
 
-    <!-- footer menu -->
-
-</header>
-
-
-
-<body class="nav-md">
+    </header>
 
     <div class="container body">
 
@@ -524,17 +539,18 @@
                                         <select name="neraca_debit" id="neraca_debit" class="form-control select2" style="width: 100%" required>
                                             <option value="">:: Pilih pos neraca debit</option>
                                             <?php foreach ($coa as $c) : ?>
-                                                <option value="<?= $c->no_sbb ?>" data-nama="<?= $c->nama_perkiraan ?>" data-posisi="<?= $c->posisi ?>">
-                                                    <?= $c->no_sbb . ' - ' . $c->nama_perkiraan ?>
+                                                <option value="<?= html_escape($c->no_sbb) ?>" data-nama="<?= html_escape($c->nama_perkiraan) ?>" data-posisi="<?= html_escape($c->posisi) ?>">
+                                                    <?= html_escape($c->no_sbb . ' - ' . $c->nama_perkiraan) ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
-                                    <table class="table">
+                                    <table class="table" id="journal-table">
                                         <thead>
                                             <tr>
                                                 <th>Coa Kredit</th>
                                                 <th>Nominal</th>
+                                                <th class="col-aksi">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody id="journal-entries">
@@ -543,22 +559,32 @@
                                                     <select name="accounts[]" class="form-control select2" style="width: 100%" required>
                                                         <option value="">:: Pilih akun</option>
                                                         <?php foreach ($coa as $c) : ?>
-                                                            <option value="<?= $c->no_sbb ?>" data-nama="<?= $c->nama_perkiraan ?>"><?= $c->no_sbb . ' - ' . $c->nama_perkiraan ?></option>
+                                                            <option value="<?= html_escape($c->no_sbb) ?>" data-nama="<?= html_escape($c->nama_perkiraan) ?>"><?= html_escape($c->no_sbb . ' - ' . $c->nama_perkiraan) ?></option>
                                                         <?php endforeach; ?>
                                                     </select>
                                                 </td>
                                                 <td>
-                                                    <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" required>
+                                                    <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
+                                                </td>
+                                                <td class="col-aksi">
+                                                    <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris" disabled><i class="fa fa-trash"></i></button>
                                                 </td>
                                             </tr>
                                         </tbody>
-                                        <tbody>
+                                        <tfoot>
+                                            <tr class="total-row">
+                                                <th class="text-right" style="vertical-align: middle;">Total</th>
+                                                <th>
+                                                    <input type="text" id="total-nominal" class="form-control" value="0" readonly tabindex="-1">
+                                                </th>
+                                                <th></th>
+                                            </tr>
                                             <tr>
-                                                <td colspan="2" class="text-right">
-                                                    <button type="button" class="btn btn-secondary" id="add-row">Tambah Baris</button>
+                                                <td colspan="3" class="text-right">
+                                                    <button type="button" class="btn btn-secondary" id="add-row"><i class="fa fa-plus"></i> Tambah Baris</button>
                                                 </td>
                                             </tr>
-                                        </tbody>
+                                        </tfoot>
                                     </table>
 
                                     <!-- <div class="col-md-6 col-xs-12 form-group has-feedback">
@@ -568,7 +594,7 @@
                                 <?php
                                 foreach ($coa as $c) :
                                 ?>
-                                    <option value="<?= $c->no_sbb ?>" data-nama="<?= $c->nama_perkiraan ?>" data-posisi="<?= $c->posisi ?>"><?= $c->no_sbb . ' - ' . $c->nama_perkiraan ?> </option>
+                                    <option value="<?= html_escape($c->no_sbb) ?>" data-nama="<?= html_escape($c->nama_perkiraan) ?>" data-posisi="<?= html_escape($c->posisi) ?>"><?= html_escape($c->no_sbb . ' - ' . $c->nama_perkiraan) ?> </option>
                                 <?php
                                 endforeach; ?>
                             </select>
@@ -596,6 +622,24 @@
                                         </div>
                                     </div>
                                 </form>
+                                <template id="row-template">
+                                    <tr>
+                                        <td>
+                                            <select name="accounts[]" class="form-control select2" style="width: 100%" required>
+                                                <option value="">:: Pilih akun</option>
+                                                <?php foreach ($coa as $c) : ?>
+                                                    <option value="<?= html_escape($c->no_sbb) ?>" data-nama="<?= html_escape($c->nama_perkiraan) ?>"><?= html_escape($c->no_sbb . ' - ' . $c->nama_perkiraan) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
+                                        </td>
+                                        <td class="col-aksi">
+                                            <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris"><i class="fa fa-trash"></i></button>
+                                        </td>
+                                    </tr>
+                                </template>
                             </div>
                         </div>
                     </div>
@@ -724,20 +768,100 @@
 
 
 
-    <script src="<?php echo base_url(); ?>assets/vendors/jquery/dist/jquery.min.js"></script>
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <link rel="stylesheet" href="<?= base_url(); ?>assets/select2/css/select2.min.css">
-    <script type="text/javascript" src="<?= base_url(); ?>assets/select2/js/select2.min.js"></script>
-
-    <script src="<?= base_url(); ?>assets/js/jquery.mask.js"></script>
     <script>
         $(document).ready(function() {
-            $('.uang').mask('000.000.000.000.000', {
-                reverse: true
-            });
-            $('.select2').select2();
+            var MASK_UANG = '000.000.000.000.000';
 
-            $("form").on("submit", function() {
+            // "1.250.000" -> 1250000
+            function parseNominal(value) {
+                var digits = String(value || '').replace(/\D/g, '');
+                return digits ? parseInt(digits, 10) : 0;
+            }
+
+            // 1250000 -> "1.250.000"
+            function formatNominal(number) {
+                return String(number).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            }
+
+            function initRow($scope) {
+                $scope.find('select[name="accounts[]"]').select2({
+                    width: '100%'
+                });
+                $scope.find('.uang').mask(MASK_UANG, {
+                    reverse: true
+                });
+            }
+
+            function hitungTotal() {
+                var total = 0;
+                $('#journal-entries .nominal-input').each(function() {
+                    total += parseNominal($(this).val());
+                });
+                $('#total-nominal').val(formatNominal(total));
+
+                // baris terakhir tidak boleh dihapus
+                var $rows = $('#journal-entries tr');
+                $rows.find('.remove-row').prop('disabled', $rows.length <= 1);
+                return total;
+            }
+
+            initRow($('#journal-entries'));
+            hitungTotal();
+
+            // Tambah baris baru (hanya baris baru yang di-init, bukan semua select2)
+            $('#add-row').on('click', function() {
+                var $newRow = $($('#row-template').html().trim());
+                $('#journal-entries').append($newRow);
+                initRow($newRow);
+                hitungTotal();
+            });
+
+            // Hapus baris
+            $('#journal-entries').on('click', '.remove-row', function() {
+                if ($('#journal-entries tr').length <= 1) {
+                    return;
+                }
+                var $row = $(this).closest('tr');
+                $row.find('select[name="accounts[]"]').select2('destroy');
+                $row.remove();
+                hitungTotal();
+            });
+
+            // Total ter-update langsung saat nominal diketik
+            $('#journal-entries').on('input keyup change', '.nominal-input', hitungTotal);
+
+            // Reset: kembali ke satu baris, refresh tampilan select2 dan total
+            $('form').on('reset', function() {
+                var $form = $(this);
+                setTimeout(function() {
+                    $('#journal-entries tr:gt(0)').each(function() {
+                        $(this).find('select[name="accounts[]"]').select2('destroy');
+                        $(this).remove();
+                    });
+                    $form.find('select.select2').trigger('change.select2');
+                    hitungTotal();
+                }, 0);
+            });
+
+            $('form').on('submit', function(e) {
+                var adaNol = false;
+                $('#journal-entries .nominal-input').each(function() {
+                    if (parseNominal($(this).val()) <= 0) {
+                        adaNol = true;
+                    }
+                });
+
+                if (adaNol || hitungTotal() <= 0) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Nominal tidak valid',
+                        text: 'Setiap baris harus memiliki nominal lebih dari 0.',
+                        icon: 'warning'
+                    });
+                    return false;
+                }
+
+                $(this).find('button[type="submit"]').prop('disabled', true);
                 Swal.fire({
                     title: "Loading...",
                     timerProgressBar: true,
@@ -748,31 +872,7 @@
                 });
             });
 
-            // Fungsi untuk menambahkan baris baru
-            $('#add-row').click(function() {
-                let newRow = `
-            <tr>
-                <td>
-                    <select name="accounts[]" class="form-control select2" style="width: 100%" required>
-                        <option value="">:: Pilih akun</option>
-                        <?php foreach ($coa as $c) : ?>
-                            <option value="<?= $c->no_sbb ?>" data-nama="<?= $c->nama_perkiraan ?>"><?= $c->no_sbb . ' - ' . $c->nama_perkiraan ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </td>
-                <td>
-                    <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" required>
-                </td>
-            </tr>`;
-                $('#journal-entries').append(newRow);
-                $('.select2').select2();
-                $('.uang').mask('000.000.000.000.000', {
-                    reverse: true
-                });
-            });
-
             function formatState(state, colorAktiva, colorPasiva, signAktiva, signPasiva) {
-                // console.log(state)
                 if (!state.id) {
                     return state.text;
                 }
@@ -780,27 +880,21 @@
                 var color = state.element.dataset.posisi == "AKTIVA" ? colorAktiva : colorPasiva;
                 var sign = state.element.dataset.posisi == "AKTIVA" ? signAktiva : signPasiva;
 
-                var $state = $('<span style="background-color: ' + color + ';"><strong>' + state.text + ' ' + sign + '</strong></span>');
-
-                return $state;
-            };
+                // pakai .text() agar nama akun tidak dirender sebagai HTML
+                return $('<span>').css('background-color', color).append($('<strong>').text(state.text + ' ' + sign));
+            }
 
             function formatStateDebit(state) {
-                // console.log(state)
                 return formatState(state, '#2ecc71', '#ff7675', '(+)', '(-)');
             }
 
             function formatStateKredit(state) {
                 return formatState(state, '#ff7675', '#2ecc71', '(-)', '(+)');
             }
-            $('#neraca_debit').select2({
-                // templateResult: formatStateDebit,
-                templateSelection: formatStateDebit
-            });
 
-            $('#neraca_kredit').select2({
-                // templateResult: formatStateKredit,
-                templateSelection: formatStateKredit
+            $('#neraca_debit').select2({
+                width: '100%',
+                templateSelection: formatStateDebit
             });
         });
 

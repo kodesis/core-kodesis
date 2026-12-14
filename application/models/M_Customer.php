@@ -16,9 +16,26 @@ class M_Customer extends CI_Model
 		return $this->cb->where('id_cabang', $kode_cabang);
 	}
 
-	public function customer()
+	public function customer($limit, $start, $search)
 	{
-		return $this->apply_cabang_filter()->order_by('nama_customer', 'ASC')->get('customer')->result();
+
+		$this->cb->select('cust.*')->from('customer cust');
+		if ($search) {
+			$this->cb->group_start();
+			$this->cb->like('cust.nama_customer', $search, 'both');
+			$this->cb->group_end();
+		}
+		return $this->apply_cabang_filter()->order_by('nama_customer', 'ASC')->limit($limit, $start)->get()->result();
+	}
+
+	public function countListCustomer($search)
+	{
+		if ($search) {
+			$this->cb->group_start();
+			$this->cb->like('nama_customer', $search, 'both');
+			$this->cb->group_end();
+		}
+		return $this->apply_cabang_filter()->order_by('nama_customer', 'ASC')->get('customer')->num_rows();
 	}
 
 	public function list_customer($status = NULL)

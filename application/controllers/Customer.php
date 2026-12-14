@@ -10,6 +10,7 @@ class Customer extends CI_Controller
 		$this->load->library(['session', 'pagination']);
 		$this->load->helper(['string', 'url', 'date']);
 		$this->load->model('M_Customer');
+		$this->load->library('pagination');
 
 		$this->cb = $this->load->database('corebank', TRUE);
 
@@ -31,12 +32,50 @@ class Customer extends CI_Controller
 		$res2 = $query2->result_array();
 		$result2 = $res2[0]['COUNT(id)'];
 
+		// Pagination
+		$search = htmlspecialchars($this->input->get('search') ?? '', ENT_QUOTES, 'UTF-8');
+		$config['base_url'] = base_url('customer');
+		$config['total_rows'] = $this->M_Customer->countListCustomer($search);
+		$config['per_page'] = 10;
+		$config['uri_segment'] = 3;
+		$config['num_links'] = 3;
+		$config['enable_query_strings'] = TRUE;
+		$config['page_query_string'] = TRUE;
+		$config['use_page_numbers'] = TRUE;
+		$config['reuse_query_string'] = TRUE;
+		$config['query_string_segment'] = 'page';
+
+		// Bootstrap style pagination
+		$config['full_tag_open'] = '<ul class="pagination">';
+		$config['full_tag_close'] = '</ul>';
+		$config['first_link'] = false;
+		$config['last_link'] = false;
+		$config['first_tag_open'] = '<li>';
+		$config['first_tag_close'] = '</li>';
+		$config['prev_link'] = '«';
+		$config['prev_tag_open'] = '<li class="prev">';
+		$config['prev_tag_close'] = '</li>';
+		$config['next_link'] = '»';
+		$config['next_tag_open'] = '<li>';
+		$config['next_tag_close'] = '</li>';
+		$config['last_tag_open'] = '<li>';
+		$config['last_tag_close'] = '</li>';
+		$config['cur_tag_open'] = '<li class="active"><a href="#">';
+		$config['cur_tag_close'] = '</a></li>';
+		$config['num_tag_open'] = '<li>';
+		$config['num_tag_close'] = '</li>';
+
+		// Initialize paginaton
+		$this->pagination->initialize($config);
+		$page = ($this->input->get('page')) ? (($this->input->get('page') - 1) * $config['per_page']) : 0;
+		$data['pagination'] = $this->pagination->create_links();
+
 		$data['count_inbox'] = $result;
 		$data['count_inbox2'] = $result2;
 
 		$data['title'] = "Customer";
 
-		$data['customers'] = $this->M_Customer->customer();
+		$data['customers'] = $this->M_Customer->customer($config['per_page'], $page, $search);
 
 		$this->load->view('customer', $data);
 	}

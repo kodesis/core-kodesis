@@ -4240,6 +4240,7 @@ class Financial extends CI_Controller
 
 		// Get customer data
 		$data['customer'] = $this->M_Customer->get_customer_by_id($data['invoice']->id_customer);
+		$data['items'] = $this->cb->get_where('invoice_details', ['id_invoice' => $id])->result();
 
 		// Get settings
 		// $settings = $this->db->where_in('key', ['no_contact', 'email', 'alamat', 'nama_perusahaan', 'logo'])->get('setting')->result_array();

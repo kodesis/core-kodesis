@@ -3884,7 +3884,12 @@ class Outgoinghlp extends CI_Controller
 		echo ('Agent UID :' . $this->input->post('nama_agent'));
 
 
-		$no_invoice = $this->input->post('no_invoice');
+		// No. invoice selalu dibentuk dari invoice_num tagihan ini, bukan dari isian browser,
+		// supaya no_invoice tidak pernah beda dengan invoice_num.
+		$bill_row   = $this->cb->select('invoice_num')->where('uid', $bil_uid)->get('out_billing')->row();
+		$no_invoice = ($bill_row && $bill_row->invoice_num !== null && $bill_row->invoice_num !== '')
+			? $this->format_no_invoice($bill_row->invoice_num)
+			: $this->input->post('no_invoice');
 		$adm        = $this->input->post('adm');
 		$materai    = $this->input->post('materai') ?? 0;
 		$cdc        = $this->input->post('cdc');

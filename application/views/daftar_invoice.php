@@ -561,7 +561,7 @@
                                 <div class="col-md-6 col-xs-12">
                                     <div class="form-group">
                                         <label class="form-label">No. Invoice</label>
-                                        <input type="text" class="form-control" name="no_invoice" id="inv_no_invoice">
+                                        <input type="text" class="form-control" name="no_invoice" id="inv_no_invoice" readonly autocomplete="off">
                                     </div>
                                 </div>
 

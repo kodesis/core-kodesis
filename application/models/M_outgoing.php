@@ -660,67 +660,209 @@ class M_outgoing extends CI_Model
 		10  => 'o.out_p',
 	];
 
-	private function _base_query_btb()
+	// =========================================================================
+	// DAFTAR BTB (versi TANPA JOIN out_list_btb <-> out_list <-> users)
+	//
+	// Dulu: out_list_btb LEFT JOIN out_list ON o.btb_uid = b.uid
+	//       LEFT JOIN <db>.users ON u.nip = b.user, ORDER BY o.out_p ...
+	// -> btb_uid (teks) vs uid (angka) tidak bisa pakai index, sehingga MySQL
+	// membaca seluruh out_list untuk SETIAP BTB, lalu mengurutkan semuanya.
+	// Sekarang: ambil kolom kecil dari tiap tabel (1x per request), filter &
+	// urutkan di PHP, lalu ambil data lengkap hanya untuk baris di halaman ini.
+	// Hasil (isi, urutan, jumlah) sama dengan query lama.
+	// =========================================================================
+
+	private $btb_cache = null;
+
+	/** Perbandingan nilai untuk sorting BTB: NULL < '' < nilai lain (seperti MySQL) */
+	private function _btb_cmp($a, $b)
 	{
-		$this->cb->select("
-        o.smu, o.nama_agent, o.out_p, o.out_date, o.pesawat, b.*, u.nama, o.jaster as is_jaster
-    ", FALSE)
-			->from('out_list_btb b')
-			->join('out_list o',  'o.btb_uid = b.uid',  'left')
-			->join($this->db->database . '.users u',      'u.nip = b.user',    'left');
-		// ->where('btb_p !=', '1');
-		// ->where('(is_do != 1 OR is_do IS NULL)');
-
-		// Search
-		if (!empty($_POST['search']['value'])) {
-			$search = $_POST['search']['value'];
-			$this->cb->group_start()
-				->like('b.no', $search)
-				->or_like('o.smu', $search)
-				->or_like('o.nama_agent', $search)
-				->or_like('b.total_pieces', $search)
-				->or_like('b.total_gross', $search)
-				->or_like('b.total_volume', $search)
-				->or_like('b.tanggal', $search)
-				// ->or_like('o.koli_smu', $search)
-				// ->or_like('o.gross_smu', $search)
-				->group_end();
+		if ($a === $b) {
+			return 0;
 		}
+		if ($a === null) {
+			return -1;
+		}
+		if ($b === null) {
+			return 1;
+		}
+		if ($a === '' || $b === '') {
+			return $a === '' ? -1 : 1;
+		}
+		if (is_numeric($a) && is_numeric($b)) {
+			return (0 + $a) <=> (0 + $b);
+		}
+		return strcasecmp((string) $a, (string) $b);
+	}
 
-		// Order
+	/**
+	 * Pasangan [BTB, SMU] yang sudah difilter & diurutkan, dihitung sekali
+	 * per request (dipakai get_datatables_btb + count_filtered_btb).
+	 */
+	private function _btb_pairs()
+	{
+		$search   = trim((string) ($_POST['search']['value'] ?? ''));
 		$orderCol = $_POST['order'][0]['column'] ?? null;
-		// $orderCol = null;
-		if ($orderCol !== null && !empty($this->orderable_btb[$orderCol])) {
-			$col = $this->orderable_btb[$orderCol];
-			$dir = ($_POST['order'][0]['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
-			$this->cb->order_by($col, $dir);
-		} else {
-			// $this->cb->order_by('o.tgl_masuk', 'DESC');
-			$this->cb->order_by('o.out_p', 'ASC');
-			$this->cb->order_by('b.uid', 'DESC');
+		$orderDir = ($_POST['order'][0]['dir'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
+		$sig      = md5(json_encode([$search, $orderCol, $orderDir]));
+
+		if ($this->btb_cache !== null && $this->btb_cache['sig'] === $sig) {
+			return $this->btb_cache['pairs'];
 		}
+
+		// 1) Semua BTB (kolom kecil saja)
+		$btb = $this->cb->select('uid, no, total_pieces, total_gross, total_volume, tanggal, user')
+			->get('out_list_btb')->result();
+
+		// 2) SMU yang punya BTB (kolom kecil saja), dikelompokkan per BTB
+		$smu_by_btb = [];
+		$smu_rows = $this->cb->select('uid, btb_uid, smu, nama_agent, out_p, out_date, jaster')
+			->where("btb_uid IS NOT NULL AND btb_uid <> ''", NULL, FALSE)
+			->order_by('uid', 'ASC')
+			->get('out_list')->result();
+		foreach ($smu_rows as $o) {
+			$k = $this->_uid_key($o->btb_uid);
+			if ($k !== null) {
+				$smu_by_btb[$k][] = $o;
+			}
+		}
+
+		// 3) Nama user dari DB utama (hanya nip yang dipakai)
+		$nips = [];
+		foreach ($btb as $b) {
+			if ($b->user !== null && $b->user !== '') {
+				$nips[$b->user] = true;
+			}
+		}
+		$user_nama = [];
+		if ($nips) {
+			foreach ($this->db->select('nip, nama')->where_in('nip', array_keys($nips))->get('users')->result() as $u) {
+				$user_nama[strtolower(trim($u->nip))] = $u->nama;
+			}
+		}
+
+		// 4) Pasangan seperti LEFT JOIN
+		$pairs = [];
+		foreach ($btb as $b) {
+			$nama = ($b->user !== null) ? ($user_nama[strtolower(trim($b->user))] ?? null) : null;
+			foreach ($smu_by_btb[$this->_uid_key($b->uid)] ?? [null] as $o) {
+				$pairs[] = ['b' => $b, 'o' => $o, 'nama' => $nama];
+			}
+		}
+
+		// 5) Pencarian (LIKE '%...%', tidak case-sensitive)
+		if ($search !== '') {
+			$has = function ($v) use ($search) {
+				return $v !== null && $v !== '' && mb_stripos((string) $v, $search) !== false;
+			};
+			$pairs = array_values(array_filter($pairs, function ($p) use ($has) {
+				$b = $p['b'];
+				$o = $p['o'];
+				return $has($b->no) || $has($b->total_pieces) || $has($b->total_gross)
+					|| $has($b->total_volume) || $has($b->tanggal)
+					|| ($o && ($has($o->smu) || $has($o->nama_agent)));
+			}));
+		}
+
+		// 6) Urutan
+		$field = ($orderCol !== null && !empty($this->orderable_btb[$orderCol]))
+			? $this->orderable_btb[$orderCol] : null;
+
+		$get = function ($p, $f) {
+			if ($f === 'u.nama') {
+				return $p['nama'];
+			}
+			[$t, $col] = explode('.', $f, 2);
+			$row = ($t === 'b') ? $p['b'] : $p['o'];
+			return $row ? ($row->$col ?? null) : null;
+		};
+		$tie = function ($a, $b) {
+			$r = (int) $b['b']->uid <=> (int) $a['b']->uid;
+			return $r !== 0 ? $r : ((int) ($a['o']->uid ?? 0) <=> (int) ($b['o']->uid ?? 0));
+		};
+
+		if ($field !== null) {
+			$sign = $orderDir === 'ASC' ? 1 : -1;
+			usort($pairs, function ($a, $b) use ($get, $field, $sign, $tie) {
+				$r = $this->_btb_cmp($get($a, $field), $get($b, $field)) * $sign;
+				return $r !== 0 ? $r : $tie($a, $b);
+			});
+		} else {
+			// Default: o.out_p ASC (belum di-invoice di atas), lalu BTB terbaru
+			usort($pairs, function ($a, $b) use ($get, $tie) {
+				$r = $this->_btb_cmp($get($a, 'o.out_p'), $get($b, 'o.out_p'));
+				return $r !== 0 ? $r : $tie($a, $b);
+			});
+		}
+
+		$this->btb_cache = ['sig' => $sig, 'pairs' => $pairs];
+		return $pairs;
 	}
 
 	public function get_datatables_btb()
 	{
-		$this->_base_query_btb();
+		$pairs = $this->_btb_pairs();
 
-		if ($_POST['length'] != -1) {
-			$this->cb->limit($_POST['length'], $_POST['start']);
+		if (isset($_POST['length']) && $_POST['length'] != -1) {
+			$pairs = array_slice($pairs, max(0, intval($_POST['start'] ?? 0)), max(0, intval($_POST['length'])));
+		}
+		if (empty($pairs)) {
+			return [];
 		}
 
-		return $this->cb->get()->result();
+		// Data lengkap hanya untuk baris di halaman ini
+		$b_uids = [];
+		$o_uids = [];
+		foreach ($pairs as $p) {
+			$b_uids[] = $p['b']->uid;
+			if ($p['o']) {
+				$o_uids[] = $p['o']->uid;
+			}
+		}
+		$b_full = [];
+		foreach ($this->cb->where_in('uid', array_values(array_unique($b_uids)))->get('out_list_btb')->result_array() as $b) {
+			$b_full[$b['uid']] = $b;
+		}
+		$o_full = [];
+		if ($o_uids) {
+			foreach (
+				$this->cb->select('uid, smu, nama_agent, out_p, out_date, pesawat, jaster')
+					->where_in('uid', array_values(array_unique($o_uids)))->get('out_list')->result() as $o
+			) {
+				$o_full[$o->uid] = $o;
+			}
+		}
+
+		// Susunan kolom meniru SELECT lama:
+		// o.smu, o.nama_agent, o.out_p, o.out_date, o.pesawat, b.*, u.nama, o.jaster as is_jaster
+		$rows = [];
+		foreach ($pairs as $p) {
+			$o = $p['o'] ? ($o_full[$p['o']->uid] ?? null) : null;
+			$row = [
+				'smu'        => $o->smu ?? null,
+				'nama_agent' => $o->nama_agent ?? null,
+				'out_p'      => $o->out_p ?? null,
+				'out_date'   => $o->out_date ?? null,
+				'pesawat'    => $o->pesawat ?? null,
+			];
+			foreach ($b_full[$p['b']->uid] ?? (array) $p['b'] as $k => $v) {
+				$row[$k] = $v; // b.* menimpa kolom bernama sama, seperti SQL lama
+			}
+			$row['nama']      = $p['nama'];
+			$row['is_jaster'] = $o->jaster ?? null;
+			$rows[] = (object) $row;
+		}
+
+		return $rows;
 	}
 
 	public function count_filtered_btb()
 	{
-		$this->_base_query_btb();
-		return (int) $this->cb->count_all_results(); // COUNT(*) di MySQL, bukan tarik semua baris ke PHP
+		return count($this->_btb_pairs());
 	}
 
 	public function count_all_btb()
 	{
-		// return $this->cb->count_all($this->table);
 		return $this->cb->count_all_results($this->table_btb);
 	}
 

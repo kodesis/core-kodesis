@@ -240,6 +240,18 @@
                                 </ul>
                             </div>
                             <div class="x_content">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <form action="<?= base_url('customer') ?>">
+                                            <div class="input-group">
+                                                <input type="text" class="form-control" id="search" name="search" placeholder="Cari nama atau nomor pengajuan..." value="<?= $this->input->get('search') ?>">
+                                                <span class="input-group-btn">
+                                                    <button class="btn btn-default" type="submit"><i class="fa fa-search" aria-hidden="true"></i> Search!</button>
+                                                </span>
+                                            </div><!-- /input-group -->
+                                        </form>
+                                    </div>
+                                </div>
                                 <div class="table-responsive">
                                     <table id="datatable" class="table table-striped table-bordered" style="width:100%">
                                         <thead>
@@ -335,8 +347,12 @@
                                     </table>
                                 </div>
                                 <h6>* klik nama customer untuk edit</h6>
+                                <div class="row text-center">
+                                    <?= $pagination ?>
+                                </div>
                             </div>
                         </div>
+
                     </div>
                 </div>
             </div>

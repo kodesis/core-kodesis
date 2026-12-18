@@ -1433,8 +1433,14 @@ class Financial extends CI_Controller
 		$this->cb->from('jurnal_neraca');
 		$this->cb->where('id', $id);
 		$get_coa = $this->cb->get()->row();
+		if ($get_coa->id_invoice and $get_coa->id_invoice > 0) {
+			$dataInvoice = $this->cb->get_where('invoice', ['Id' => $get_coa->id_invoice])->row();
+		} else {
+			$dataInvoice = null;
+		}
 		$response = [
 			'data' => $get_coa, // This will contain the COA object/array
+			'invoice' => $dataInvoice
 		];
 		echo json_encode($response);
 	}
@@ -4234,6 +4240,7 @@ class Financial extends CI_Controller
 
 		// Get customer data
 		$data['customer'] = $this->M_Customer->get_customer_by_id($data['invoice']->id_customer);
+		$data['items'] = $this->cb->get_where('invoice_details', ['id_invoice' => $id])->result();
 
 		// Get settings
 		// $settings = $this->db->where_in('key', ['no_contact', 'email', 'alamat', 'nama_perusahaan', 'logo'])->get('setting')->result_array();

@@ -446,9 +446,13 @@
                                         <label class="form-label">Keterangan</label>
                                         <input type="text" class="form-control" name="input_keterangan" id="update_input_keterangan" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" required>
                                     </div>
-                                    <div class="col-md-12 col-xs-12 form-group has-feedback">
+                                    <div class="col-md-6 col-xs-6 form-group has-feedback">
                                         <label class="form-label">Tanggal</label>
                                         <input type="date" name="tanggal" id="update_tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6 col-xs-6 form-group has-feedback">
+                                        <label class="form-label">No. Invoice</label>
+                                        <input type="text" name="no_invoice" id="no_invoice" class="form-control" readonly>
                                     </div>
                                     <!-- <div class="col-md-6 col-xs-12 form-group has-feedback">
                                         <label class="form-label">Attachment (Image/Excel/Word)</label>
@@ -732,6 +736,7 @@
                     $('#update_input_nominal').val(formattedNominal);
                     $('#update_input_keterangan').val(data.keterangan);
                     $('#update_tanggal').val(data.tanggal);
+                    $('#no_invoice').val(response.invoice ? response.invoice.no_invoice : '-');
                     // if (coaEntry.table_source == "t_coa_sbb") {
                     //   $('#update_no_bb').val(data.no_bb);
                     //   $('#update_no_sbb').val(data.no_sbb);

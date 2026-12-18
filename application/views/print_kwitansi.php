@@ -273,6 +273,14 @@ $sudah_bayar = ($invoice->status_bayar == 1);
 						<td>:</td>
 						<td><?= $invoice->keterangan ?: '-' ?></td>
 					</tr>
+					<?php foreach ($items as $item) : ?>
+						<tr>
+							<td></td>
+							<td>:</td>
+							<td><?= $item->item ?></td>
+
+						</tr>
+					<?php endforeach ?>
 				</table>
 			</div>
 

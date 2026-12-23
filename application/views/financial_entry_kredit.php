@@ -539,6 +539,7 @@
                                             <tr>
                                                 <th>Coa Debit</th>
                                                 <th>Nominal</th>
+                                                <th>Keterangan</th>
                                                 <th class="col-aksi">Aksi</th>
                                             </tr>
                                         </thead>
@@ -555,6 +556,9 @@
                                                 <td>
                                                     <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
                                                 </td>
+                                                <td>
+                                                    <textarea name="keterangans[]" class="form-control keterangan-input" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="1" required></textarea>
+                                                </td>
                                                 <td class="col-aksi">
                                                     <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris" disabled><i class="fa fa-trash"></i></button>
                                                 </td>
@@ -567,9 +571,10 @@
                                                     <input type="text" id="total-nominal" class="form-control" value="0" readonly tabindex="-1">
                                                 </th>
                                                 <th></th>
+                                                <th></th>
                                             </tr>
                                             <tr>
-                                                <td colspan="3" class="text-right">
+                                                <td colspan="4" class="text-right">
                                                     <button type="button" class="btn btn-secondary" id="add-row"><i class="fa fa-plus"></i> Tambah Baris</button>
                                                 </td>
                                             </tr>
@@ -592,10 +597,6 @@
                                         <div class="col-md-6 col-xs-12 form-group has-feedback">
                                             <label for="" class="form-label">Tanggal</label>
                                             <input type="date" name="tanggal" id="tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required>
-                                        </div>
-                                        <div class="col-md-6 col-xs-12 form-group has-feedback">
-                                            <label for="" class="form-label">Keterangan</label>
-                                            <textarea name="input_keterangan" id="input_keterangan" class="form-control" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="3" required></textarea>
                                         </div>
                                         <div class="col-md-6 col-xs-12 form-group has-feedback">
                                             <label for="file_upload" class="form-label">Upload file (opsional)</label>
@@ -638,6 +639,9 @@
                                         </td>
                                         <td>
                                             <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
+                                        </td>
+                                        <td>
+                                            <textarea name="keterangans[]" class="form-control keterangan-input" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="1" required></textarea>
                                         </td>
                                         <td class="col-aksi">
                                             <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris"><i class="fa fa-trash"></i></button>

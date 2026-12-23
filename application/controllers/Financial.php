@@ -68,57 +68,63 @@ class Financial extends CI_Controller
 
 	public function process_financial_entry($jenis = null)
 	{
-		$keterangan = trim($this->input->post('input_keterangan'));
+		$keterangan_global = trim((string) $this->input->post('input_keterangan')); // hanya untuk entri tunggal
 		$tanggal_transaksi = $this->input->post('tanggal');
-
-		$this->cb->trans_start(); // Mulai transaksi
 		$id_invoice = NULL;
 
-		if ($jenis == "multi_kredit") {
-			$coa_debit  = $this->input->post('neraca_debit');
-			$coa_kredit = $this->input->post('accounts');
-			$nominal    = preg_replace('/[^a-zA-Z0-9\']/', '', $this->input->post('nominals'));
-
-			if (is_array($coa_kredit) && is_array($nominal)) {
-				foreach ($coa_kredit as $i => $kredit) {
-					$this->posting($coa_debit, $kredit, $keterangan, $nominal[$i], $tanggal_transaksi, $id_invoice);
-				}
-			}
-		} elseif ($jenis == "multi_debit") {
-			$coa_debit  = $this->input->post('accounts');
-			$coa_kredit = $this->input->post('neraca_kredit');
-			$nominal    = preg_replace('/[^a-zA-Z0-9\']/', '', $this->input->post('nominals'));
-
-			if (is_array($coa_debit) && is_array($nominal)) {
-				foreach ($coa_debit as $i => $debit) {
-					$this->posting($debit, $coa_kredit, $keterangan, $nominal[$i], $tanggal_transaksi, $id_invoice);
-				}
-			}
-		} else {
-			$coa_debit  = $this->input->post('neraca_debit');
-			$coa_kredit = $this->input->post('neraca_kredit');
-
-			if ($coa_debit == $coa_kredit) {
+		// Validasi entri tunggal dilakukan SEBELUM transaksi dibuka,
+		// supaya redirect tidak meninggalkan transaksi yang menggantung.
+		if ($jenis != "multi_kredit" && $jenis != "multi_debit") {
+			if ($this->input->post('neraca_debit') == $this->input->post('neraca_kredit')) {
 				$this->session->set_flashdata('message_error', 'CoA Debit dan Kredit tidak boleh sama');
 				redirect('financial/financial_entry');
 			}
-
-			$nominal = preg_replace('/[^a-zA-Z0-9\']/', '', $this->input->post('input_nominal'));
-			$this->posting($coa_debit, $coa_kredit, $keterangan, $nominal, $tanggal_transaksi, $id_invoice);
 		}
 
-		$this->cb->trans_complete(); // Selesaikan transaksi
+		$this->cb->trans_start(); // Mulai transaksi
+
+		if ($jenis == "multi_kredit" || $jenis == "multi_debit") {
+			$accounts    = $this->input->post('accounts');
+			$nominals    = $this->input->post('nominals');
+			$keterangans = $this->input->post('keterangans');
+
+			if (is_array($accounts) && is_array($nominals)) {
+				foreach ($accounts as $i => $account) {
+					$nominal    = preg_replace('/[^0-9]/', '', isset($nominals[$i]) ? $nominals[$i] : '');
+					$keterangan = trim(isset($keterangans[$i]) ? (string) $keterangans[$i] : '');
+
+					if ($account === '' || $nominal === '' || (int) $nominal <= 0) {
+						continue; // lewati baris kosong
+					}
+
+					if ($jenis == "multi_kredit") {
+						// 1 CoA debit, banyak CoA kredit
+						$this->posting($this->input->post('neraca_debit'), $account, $keterangan, $nominal, $tanggal_transaksi, $id_invoice);
+					} else {
+						// banyak CoA debit, 1 CoA kredit
+						$this->posting($account, $this->input->post('neraca_kredit'), $keterangan, $nominal, $tanggal_transaksi, $id_invoice);
+					}
+				}
+			}
+		} else {
+			$coa_debit  = $this->input->post('neraca_debit');
+			$coa_kredit = $this->input->post('neraca_kredit');
+			$nominal    = preg_replace('/[^0-9]/', '', (string) $this->input->post('input_nominal'));
+
+			$this->posting($coa_debit, $coa_kredit, $keterangan_global, $nominal, $tanggal_transaksi, $id_invoice);
+		}
+
+		$this->cb->trans_complete(); // commit / rollback otomatis
 
 		if ($this->cb->trans_status() === FALSE) {
-			$this->cb->trans_rollback();
 			$this->session->set_flashdata('message_error', 'Transaksi gagal, silakan coba lagi.');
 		} else {
-			$this->cb->trans_commit();
 			$this->session->set_flashdata('message_name', 'Transaksi berhasil.');
 		}
 
 		redirect('financial/financial_entry');
 	}
+
 
 
 	public function upload_financial_entry()

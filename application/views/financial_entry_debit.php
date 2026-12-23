@@ -113,107 +113,107 @@
 
 <body class="nav-md">
 
-    <header class="header_area sticky-header">
+<header class="header_area sticky-header">
 
-        <?php
+    <?php
 
-        if ($this->session->flashdata('message_name')) {
+    if ($this->session->flashdata('message_name')) {
 
-        ?>
+    ?>
 
-            <div class="flash-data" data-flashdata="<?= $this->session->flashdata('message_name') ?>"></div>
+        <div class="flash-data" data-flashdata="<?= $this->session->flashdata('message_name') ?>"></div>
 
-        <?php
+    <?php
 
-        } ?>
+    } ?>
 
-        <div class="flash-data-error" data-flashdata="<?= $this->session->flashdata('message_error') ?>"></div>
+    <div class="flash-data-error" data-flashdata="<?= $this->session->flashdata('message_error') ?>"></div>
 
-        <!-- footer menu -->
+    <!-- footer menu -->
 
-        <div class="footer_panel">
+    <div class="footer_panel">
 
-            <div class="container-fluid text-center">
+        <div class="container-fluid text-center">
 
-                <div class="row">
-
-
-
-                    <div class="col-xs-3 btn_footer_panel">
-
-                        <a href="<?= base_url(); ?>app/create_memo">
-
-                            <i class="la-i la-i-m la-i-home"></i>
-
-                            <div class="tag_">
-
-                                <font color="white">Create</font>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-
-                    <div class="col-xs-3 btn_footer_panel">
-
-                        <a href="<?= base_url(); ?>app/inbox">
-
-                            <i class="la-i la-i-m la-i-order"></i>
-
-                            <div class="tag_">
-
-                                <font color="white">Inbox</font>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-
-                    <div class="col-xs-3 btn_footer_panel">
-
-                        <a href="<?= base_url(); ?>app/send_memo">
-
-                            <i class="la-i la-i-m la-i-notif"></i>
-
-                            <div class="tag_">
-
-                                <font color="white">Outbox</font>
-
-                            </div>
-
-                        </a>
-
-                    </div>
-
-                    <div class="col-xs-3 btn_footer_panel">
-
-                        <a href="<?= base_url(); ?>login/logout">
-
-                            <i class="la-i la-i-m la-i-akun"></i>
-
-                            <div class="tag_">
-
-                                <font color="white">Logout</font>
-
-                            </div>
-
-                        </a>
-
-                    </div>
+            <div class="row">
 
 
+
+                <div class="col-xs-3 btn_footer_panel">
+
+                    <a href="<?= base_url(); ?>app/create_memo">
+
+                        <i class="la-i la-i-m la-i-home"></i>
+
+                        <div class="tag_">
+
+                            <font color="white">Create</font>
+
+                        </div>
+
+                    </a>
 
                 </div>
+
+                <div class="col-xs-3 btn_footer_panel">
+
+                    <a href="<?= base_url(); ?>app/inbox">
+
+                        <i class="la-i la-i-m la-i-order"></i>
+
+                        <div class="tag_">
+
+                            <font color="white">Inbox</font>
+
+                        </div>
+
+                    </a>
+
+                </div>
+
+                <div class="col-xs-3 btn_footer_panel">
+
+                    <a href="<?= base_url(); ?>app/send_memo">
+
+                        <i class="la-i la-i-m la-i-notif"></i>
+
+                        <div class="tag_">
+
+                            <font color="white">Outbox</font>
+
+                        </div>
+
+                    </a>
+
+                </div>
+
+                <div class="col-xs-3 btn_footer_panel">
+
+                    <a href="<?= base_url(); ?>login/logout">
+
+                        <i class="la-i la-i-m la-i-akun"></i>
+
+                        <div class="tag_">
+
+                            <font color="white">Logout</font>
+
+                        </div>
+
+                    </a>
+
+                </div>
+
+
 
             </div>
 
         </div>
 
-        <!-- footer menu -->
+    </div>
 
-    </header>
+    <!-- footer menu -->
+
+</header>
 
     <div class="container body">
 
@@ -550,6 +550,7 @@
                                             <tr>
                                                 <th>Coa Kredit</th>
                                                 <th>Nominal</th>
+                                                <th>Keterangan</th>
                                                 <th class="col-aksi">Aksi</th>
                                             </tr>
                                         </thead>
@@ -566,6 +567,9 @@
                                                 <td>
                                                     <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
                                                 </td>
+                                                <td>
+                                                    <textarea name="keterangans[]" class="form-control keterangan-input" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="1" required></textarea>
+                                                </td>
                                                 <td class="col-aksi">
                                                     <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris" disabled><i class="fa fa-trash"></i></button>
                                                 </td>
@@ -578,9 +582,10 @@
                                                     <input type="text" id="total-nominal" class="form-control" value="0" readonly tabindex="-1">
                                                 </th>
                                                 <th></th>
+                                                <th></th>
                                             </tr>
                                             <tr>
-                                                <td colspan="3" class="text-right">
+                                                <td colspan="4" class="text-right">
                                                     <button type="button" class="btn btn-secondary" id="add-row"><i class="fa fa-plus"></i> Tambah Baris</button>
                                                 </td>
                                             </tr>
@@ -608,10 +613,6 @@
                                         <input type="date" name="tanggal" id="tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required>
                                     </div>
                                     <div class="col-md-6 col-xs-12 form-group has-feedback">
-                                        <label for="" class="form-label">Keterangan</label>
-                                        <textarea name="input_keterangan" id="input_keterangan" class="form-control" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="3" required></textarea>
-                                    </div>
-                                    <div class="col-md-6 col-xs-12 form-group has-feedback">
                                         <label for="file_upload" class="form-label">Upload file (opsional)</label>
                                         <input type="file" name="file_upload" id="file_upload" class="form-control">
                                     </div>
@@ -634,6 +635,9 @@
                                         </td>
                                         <td>
                                             <input type="text" class="form-control uang nominal-input" name="nominals[]" placeholder="Nominal" inputmode="numeric" autocomplete="off" required>
+                                        </td>
+                                        <td>
+                                            <textarea name="keterangans[]" class="form-control keterangan-input" placeholder="Keterangan" oninput="this.value = this.value.toUpperCase()" rows="1" required></textarea>
                                         </td>
                                         <td class="col-aksi">
                                             <button type="button" class="btn btn-danger btn-sm remove-row" title="Hapus baris"><i class="fa fa-trash"></i></button>
